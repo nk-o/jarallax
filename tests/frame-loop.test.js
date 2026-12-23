@@ -114,25 +114,46 @@ describe('jarallax frame loop', () => {
     expect(positionOf(second.block)).toBe(positionOf(expected.block));
   });
 
-  it('places a block from its new position when a replaced method moves it', () => {
-    const { prototype } = jarallax.constructor;
-    const { onScroll } = prototype;
-    let onUpdate = () => {};
-
-    prototype.onScroll = function patchedOnScroll(...args) {
-      onUpdate();
-      return onScroll.apply(this, args);
-    };
-
+  it.each([
+    ['onScroll', 0],
+    ['css', 0],
+    ['isVisible', 1],
+  ])('places a block from its new position when a replaced %s moves it', (method, owner) => {
     const first = createVisibleBlock(100);
     const second = createVisibleBlock(400);
     const expected = createVisibleBlock(250);
+    const instance = [first, second][owner].block.jarallax;
+    const original = instance[method];
 
     frames.run();
-    onUpdate = () => second.move({ top: 250 });
+    instance[method] = function replaced(...args) {
+      second.move({ top: 250 });
+      return original.apply(this, args);
+    };
     first.move({ top: 90 });
     frames.run();
 
     expect(positionOf(second.block)).toBe(positionOf(expected.block));
+  });
+
+  it('places a block inside the image of another block after that image has moved', () => {
+    const layer = document.createElement('div');
+    const outer = createVisibleBlock(100, { imgElement: layer });
+    const inner = createVisibleBlock(400);
+    const expected = createVisibleBlock(250);
+
+    layer.appendChild(inner.block);
+    frames.run();
+
+    const before = positionOf(outer.block);
+
+    Object.defineProperty(inner.block, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => (positionOf(outer.block) === before ? inner : expected).move({}),
+    });
+    outer.move({ top: 90 });
+    frames.run();
+
+    expect(positionOf(inner.block)).toBe(positionOf(expected.block));
   });
 });

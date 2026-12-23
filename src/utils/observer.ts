@@ -18,7 +18,7 @@ interface ObserverData {
 // All active instances share a single animation-frame loop so scroll/resize work stays centralized.
 const jarallaxList: ObserverData[] = [];
 
-let frame = 0;
+let frame: number | null = null;
 
 function isResized(
   { oldData }: ObserverData,
@@ -35,7 +35,7 @@ function isResized(
 }
 
 function updateParallax(): void {
-  frame = 0;
+  frame = null;
 
   if (!jarallaxList.length) {
     return;
@@ -55,44 +55,40 @@ function updateParallax(): void {
   let measured = new Map<ObserverData, MeasuredRects>();
 
   // Read the blocks together before moving their images: a read after a write recalculates styles.
-  // Stop at a block whose update can move the ones after it.
-  const measureFrom = (first: ObserverData) => {
-    measured = new Map();
+  // A block whose update can move others ends the group and is read on its own.
+  const measureFrom = (data: ObserverData, index: number) => {
+    measured = new Map([[data, measure(data)]]);
 
-    for (const data of jarallaxList.slice(jarallaxList.indexOf(first))) {
-      if (data === first || data.instance.isElementInViewport) {
-        measured.set(data, measure(data));
+    if (!keepsLayout(data.instance)) {
+      return;
+    }
 
-        if (!keepsLayout(data.instance)) {
-          break;
-        }
+    for (let next = index + 1; next < jarallaxList.length; next += 1) {
+      const { instance } = jarallaxList[next];
+
+      if (!keepsLayout(instance)) {
+        return;
+      }
+
+      if (instance.isElementInViewport) {
+        measured.set(jarallaxList[next], measure(jarallaxList[next]));
       }
     }
   };
 
-  const update = (instance: JarallaxInstance, callback: () => void) => {
-    const isMeasuredValid = keepsLayout(instance);
-
-    callback();
-
-    if (!isMeasuredValid) {
-      measured.clear();
-    }
-  };
-
-  jarallaxList.forEach((data) => {
+  jarallaxList.forEach((data, index) => {
     const { instance, oldData } = data;
 
     if (!instance.isVisible()) {
       if (oldData) {
         data.oldData = undefined;
-        update(instance, () => instance.onScroll());
+        instance.onScroll();
       }
       return;
     }
 
     if (!measured.has(data)) {
-      measureFrom(data);
+      measureFrom(data, index);
     }
 
     const rects = measured.get(data)!;
@@ -102,19 +98,17 @@ function updateParallax(): void {
     data.oldData = { width, height, top, bottom, wndW: wnd.width, wndH: wnd.height };
 
     if (resized || oldData?.top !== top || oldData.bottom !== bottom) {
-      update(instance, () =>
-        withMeasured(instance, rects, () => {
-          if (resized) {
-            instance.onResize();
-          }
+      withMeasured(instance, rects, () => {
+        if (resized) {
+          instance.onResize();
+        }
 
-          instance.onScroll();
-        })
-      );
+        instance.onScroll();
+      });
     }
   });
 
-  if (!frame) {
+  if (frame === null) {
     frame = global.requestAnimationFrame(updateParallax);
   }
 }
@@ -143,7 +137,7 @@ export function addObserver(instance: JarallaxInstance): void {
     instance,
   });
 
-  if (!frame) {
+  if (frame === null) {
     frame = global.requestAnimationFrame(updateParallax);
   }
 
@@ -157,9 +151,9 @@ export function removeObserver(instance: JarallaxInstance): void {
     }
   });
 
-  if (!jarallaxList.length && frame) {
+  if (!jarallaxList.length && frame !== null) {
     global.cancelAnimationFrame(frame);
-    frame = 0;
+    frame = null;
   }
 
   visibilityObserver?.unobserve(instance.options.elementInViewport || instance.$item);

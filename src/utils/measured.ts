@@ -15,18 +15,32 @@ export function markOwn(method: OwnMethod, wrapped?: OwnMethod): void {
   method.jarallaxOwn = wrapped ? wrapped.jarallaxOwn : true;
 }
 
-// Page code can replace these methods or run inside them, and may move the block when it does.
+// Page code can replace these methods, and may move the block when it does.
 function runsOwnMethods(instance: JarallaxInstance): boolean {
-  const { onResize, coverImage, onScroll } = instance as Record<string, OwnMethod>;
+  const { css, isVisible, onResize, coverImage, onScroll } = instance as Record<string, OwnMethod>;
 
-  return Boolean(onResize.jarallaxOwn && coverImage.jarallaxOwn && onScroll.jarallaxOwn);
+  return Boolean(
+    css.jarallaxOwn &&
+      isVisible.jarallaxOwn &&
+      onResize.jarallaxOwn &&
+      coverImage.jarallaxOwn &&
+      onScroll.jarallaxOwn
+  );
 }
 
 // Whether an update of this instance moves nothing but its own image.
 export function keepsLayout(instance: JarallaxInstance): boolean {
   const { onCoverImage, onScroll } = instance.options;
+  const { $item } = instance.image;
 
-  return runsOwnMethods(instance) && !onCoverImage && !onScroll && !instance.video;
+  return (
+    runsOwnMethods(instance) &&
+    !onCoverImage &&
+    !onScroll &&
+    !instance.video &&
+    // Any element can be the image, also one with another block inside that moves along.
+    (!$item?.childElementCount || $item.nodeName === 'PICTURE')
+  );
 }
 
 /**

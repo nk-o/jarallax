@@ -331,16 +331,6 @@ class Jarallax {
       this.image.position = 'absolute';
     }
 
-    // The final position needs the parents' styles, which are read below together with the rects.
-    imageStyles.position = 'absolute';
-    this.css(this.image.$item!, imageStyles);
-    this.image.$container.appendChild(this.image.$item!);
-
-    const rects = {
-      item: this.$item.getBoundingClientRect(),
-      container: this.image.$container.getBoundingClientRect(),
-    };
-
     // Fixed positioning breaks when an ancestor creates a transformed or scrollable containing block.
     if (this.image.position === 'fixed') {
       const parents = getParents(this.$item).filter((el) => {
@@ -360,7 +350,14 @@ class Jarallax {
       this.image.position = parents.length ? 'absolute' : 'fixed';
     }
 
-    this.css(this.image.$item!, { position: this.image.position });
+    imageStyles.position = this.image.position;
+    this.css(this.image.$item!, imageStyles);
+    this.image.$container.appendChild(this.image.$item!);
+
+    const rects = {
+      item: this.$item.getBoundingClientRect(),
+      container: this.image.$container.getBoundingClientRect(),
+    };
 
     // The first resize/scroll pass establishes geometry before observers start driving updates.
     withMeasured(this, rects, () => {
@@ -552,6 +549,8 @@ class Jarallax {
   }
 }
 
+markOwn(Jarallax.prototype.css);
+markOwn(Jarallax.prototype.isVisible);
 markOwn(Jarallax.prototype.onResize);
 markOwn(Jarallax.prototype.coverImage);
 markOwn(Jarallax.prototype.onScroll);
