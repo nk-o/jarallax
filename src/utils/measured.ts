@@ -39,7 +39,7 @@ export function keepsLayout(instance: JarallaxInstance): boolean {
     !onScroll &&
     !instance.video &&
     // Any element can be the image, also one with another block inside that moves along.
-    (!$item?.childElementCount || $item.nodeName === 'PICTURE')
+    !$item?.querySelector('[id^="jarallax-container-"]')
   );
 }
 

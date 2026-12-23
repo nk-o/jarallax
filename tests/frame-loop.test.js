@@ -136,8 +136,11 @@ describe('jarallax frame loop', () => {
     expect(positionOf(second.block)).toBe(positionOf(expected.block));
   });
 
-  it('places a block inside the image of another block after that image has moved', () => {
-    const layer = document.createElement('div');
+  it.each([
+    'div',
+    'picture',
+  ])('places a block inside the %s image of another block after that image has moved', (tag) => {
+    const layer = document.createElement(tag);
     const outer = createVisibleBlock(100, { imgElement: layer });
     const inner = createVisibleBlock(400);
     const expected = createVisibleBlock(250);
