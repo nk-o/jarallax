@@ -4,6 +4,7 @@ import css from './utils/css';
 import extend from './utils/extend';
 import getParents from './utils/getParents';
 import getWindowSize from './utils/getWindowSize';
+import { markOwn, takeMeasured, withMeasured } from './utils/measured';
 import { addObserver, removeObserver } from './utils/observer';
 import prefersReducedMotion from './utils/prefersReducedMotion';
 import type {
@@ -330,6 +331,16 @@ class Jarallax {
       this.image.position = 'absolute';
     }
 
+    // The final position needs the parents' styles, which are read below together with the rects.
+    imageStyles.position = 'absolute';
+    this.css(this.image.$item!, imageStyles);
+    this.image.$container.appendChild(this.image.$item!);
+
+    const rects = {
+      item: this.$item.getBoundingClientRect(),
+      container: this.image.$container.getBoundingClientRect(),
+    };
+
     // Fixed positioning breaks when an ancestor creates a transformed or scrollable containing block.
     if (this.image.position === 'fixed') {
       const parents = getParents(this.$item).filter((el) => {
@@ -349,13 +360,13 @@ class Jarallax {
       this.image.position = parents.length ? 'absolute' : 'fixed';
     }
 
-    imageStyles.position = this.image.position;
-    this.css(this.image.$item!, imageStyles);
-    this.image.$container.appendChild(this.image.$item!);
+    this.css(this.image.$item!, { position: this.image.position });
 
     // The first resize/scroll pass establishes geometry before observers start driving updates.
-    this.onResize();
-    this.onScroll(true);
+    withMeasured(this, rects, () => {
+      this.onResize();
+      this.onScroll(true);
+    });
 
     this.options.onInit?.call(this);
 
@@ -405,7 +416,7 @@ class Jarallax {
 
   coverImage(): JarallaxCoverImageData {
     const { height: wndH } = getWindowSize();
-    const rect = this.image.$container!.getBoundingClientRect();
+    const rect = takeMeasured(this, 'container') || this.image.$container!.getBoundingClientRect();
     const contH = rect.height;
     const { speed } = this.options;
     const isScroll = this.options.type === 'scroll' || this.options.type === 'scroll-opacity';
@@ -467,7 +478,7 @@ class Jarallax {
     }
 
     const { height: wndH } = getWindowSize();
-    const rect = this.$item.getBoundingClientRect();
+    const rect = takeMeasured(this, 'item') || this.$item.getBoundingClientRect();
     const contT = rect.top;
     const contH = rect.height;
     const styles: Record<string, string | number> = {};
@@ -540,6 +551,10 @@ class Jarallax {
     this.coverImage();
   }
 }
+
+markOwn(Jarallax.prototype.onResize);
+markOwn(Jarallax.prototype.coverImage);
+markOwn(Jarallax.prototype.onScroll);
 
 const jarallax: JarallaxStatic = function jarallax(
   items: JarallaxItems,
