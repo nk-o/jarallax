@@ -52,26 +52,22 @@ function updateParallax(): void {
     };
   };
 
-  let measured = new Map<ObserverData, MeasuredRects>();
+  let measured: Map<ObserverData, MeasuredRects> | undefined;
 
-  // Read the blocks together before moving their images: a read after a write recalculates styles.
-  // A block whose update can move others ends the group and is read on its own.
-  const measureFrom = (data: ObserverData, index: number) => {
-    measured = new Map([[data, measure(data)]]);
-
-    if (!keepsLayout(data.instance)) {
-      return;
-    }
+  // Read the next blocks before the first image moves: a read after a write recalculates styles.
+  // Stop at a block whose update can move others, it and the ones after it are read in their turn.
+  const measureAfter = (index: number) => {
+    measured = new Map();
 
     for (let next = index + 1; next < jarallaxList.length; next += 1) {
-      const { instance } = jarallaxList[next];
+      const data = jarallaxList[next];
 
-      if (!keepsLayout(instance)) {
+      if (!keepsLayout(data.instance)) {
         return;
       }
 
-      if (instance.isElementInViewport) {
-        measured.set(jarallaxList[next], measure(jarallaxList[next]));
+      if (data.instance.isElementInViewport) {
+        measured.set(data, measure(data));
       }
     }
   };
@@ -87,17 +83,18 @@ function updateParallax(): void {
       return;
     }
 
-    if (!measured.has(data)) {
-      measureFrom(data, index);
-    }
-
-    const rects = measured.get(data)!;
+    const known = measured?.get(data);
+    const rects = known || measure(data);
     const { width, height, top, bottom } = rects.item;
     const resized = isResized(data, rects.item, wnd);
 
     data.oldData = { width, height, top, bottom, wndW: wnd.width, wndH: wnd.height };
 
     if (resized || oldData?.top !== top || oldData.bottom !== bottom) {
+      if (!known && index < jarallaxList.length - 1 && keepsLayout(instance)) {
+        measureAfter(index);
+      }
+
       withMeasured(instance, rects, () => {
         if (resized) {
           instance.onResize();
