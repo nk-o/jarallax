@@ -9,6 +9,13 @@
       name="description"
       content="Jarallax is a high-performance smooth parallax scrolling effect for JavaScript. Easily enable parallax on images, Youtube, Vimeo, and mp4 videos."
     />
+    <link rel="canonical" href="https://jarallax.nkdev.info/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://jarallax.nkdev.info/" />
+    <meta property="og:title" content="Jarallax - The parallax scrolling effect for JavaScript" />
+    <meta property="og:description" content="Smooth parallax scrolling for images, YouTube, Vimeo and mp4 videos." />
+    <meta property="og:image" content="https://jarallax.nkdev.info/images/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./icons/icon-32x32.png" sizes="32x32"/>
     <link rel="icon" href="./icons/icon-192x192.png" sizes="192x192"/>
     <link rel="apple-touch-icon" href="./icons/icon-180x180.png"/>
@@ -19,8 +26,6 @@
 
     <!-- Jarallax -->
     <link href="../dist/jarallax.css" rel="stylesheet" />
-    <script src="../dist/jarallax.js"></script>
-    <script src="../dist/jarallax-video.js"></script>
 
     <!-- Plausible -->
     <script defer async data-domain="jarallax.nkdev.info" src="https://plausible.io/js/plausible.outbound-links.js"></script>
@@ -31,8 +36,9 @@
     </script>
   </head>
   <body>
+    <main>
     <div class="jarallax hero">
-      <img class="jarallax-img" src="images/image-1.jpg" alt="" />
+      <img class="jarallax-img" src="images/image-1.webp" alt="" fetchpriority="high" />
       <div class="hero-content">
         <div class="hero-name">Jarallax</div>
         <h1>The easiest advanced Parallax and Video backgrounds</h1>
@@ -50,13 +56,13 @@
       </div>
     </div>
     <div class="jarallax" data-speed="0">
-      <img class="jarallax-img" src="images/image-2.jpg" alt="" loading="lazy" />
+      <img class="jarallax-img" src="images/image-2.webp" alt="" loading="lazy" />
     </div>
     <div class="demo-gap">
       <h2>Different parallax speed</h2>
     </div>
     <div class="jarallax" data-speed="-0.3">
-      <img class="jarallax-img" src="images/image-3.jpg" alt="" loading="lazy" />
+      <img class="jarallax-img" src="images/image-3.webp" alt="" loading="lazy" />
     </div>
 
     <div class="demo-gap demo-content lighter-bg">
@@ -72,7 +78,7 @@
         </p>
 
         <div class="jarallax-keep-img demo-float-right" data-speed="0.8">
-          <img class="jarallax-img" src="images/image-small.jpg" alt="" width="400" loading="lazy" />
+          <img class="jarallax-img" src="images/image-small.webp" alt="" width="400" loading="lazy" />
         </div>
 
         <p>
@@ -105,7 +111,7 @@
       data-speed="0.7"
       data-video-src="mp4:video/video.mp4"
     >
-      <img class="jarallax-img" src="video/video.png" alt="" loading="lazy" />
+      <img class="jarallax-img" src="video/video.webp" alt="" loading="lazy" />
     </div>
 
     <div class="demo-gap lighter-bg">
@@ -115,13 +121,17 @@
       </div>
     </div>
 
+    </main>
+
     <div class="demo-gap footer">
       <p>Jarallax &copy; 2026 nK</p>
       <small>
-        All images taken from <a href="https://unsplash.com/">https://unsplash.com/</a>
+        All images taken from <a href="https://unsplash.com/">Unsplash</a>
       </small>
     </div>
 
+    <script src="../dist/jarallax.js"></script>
+    <script src="../dist/jarallax-video.js"></script>
     <script type="text/javascript">
       /* init Jarallax */
       jarallax(document.querySelectorAll(".jarallax"));
