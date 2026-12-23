@@ -74,7 +74,7 @@ function followImage(instance: JarallaxInstance): void {
   const { $item } = instance.image;
 
   if ($video && $item && $item !== $video) {
-    instance.css($video, { transform: $item.style.transform, opacity: $item.style.opacity });
+    instance.css($video, { transform: $item.style.transform });
   }
 }
 

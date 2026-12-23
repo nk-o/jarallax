@@ -269,7 +269,14 @@ describe('jarallax video DOM integration', () => {
     const block = createJarallaxBlock({ mode: 'img' });
 
     jarallaxVideo(jarallax);
-    jarallax(block, { speed: 0.5, videoSrc, videoAutoplay: false });
+    jarallax(block, {
+      speed: 0.5,
+      videoSrc,
+      videoAutoplay: false,
+      onVideoInsert() {
+        this.$video.style.opacity = '0';
+      },
+    });
     const instance = block.jarallax;
     const [worker] = videoWorkerState.instances;
     if (worker.type === 'local') {
@@ -282,6 +289,7 @@ describe('jarallax video DOM integration', () => {
     stubElementRect(instance.image.$container, { top: 40, left: 10, width: 100, height: 90 });
     instance.isElementInViewport = true;
     instance.onResize();
+    instance.onScroll();
     instance.onScroll();
     const box = () => {
       const { left, width, height, margin, transform } = instance.$video.style;
@@ -296,6 +304,8 @@ describe('jarallax video DOM integration', () => {
     expect(instance.image.$item).toBe(instance.$video);
     expect(before.transform).toContain('translate3d');
     expect(box()).toEqual(before);
+    // A page can hide the video until it plays.
+    expect(instance.$video.style.opacity).toBe('0');
   });
 
   // https://github.com/nk-o/jarallax/issues/227
