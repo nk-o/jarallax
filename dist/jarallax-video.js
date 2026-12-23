@@ -1,5 +1,5 @@
 /*!
- * Video Extension for Jarallax v3.2.0 (https://github.com/nk-o/jarallax)
+ * Video Extension for Jarallax v3.2.1 (https://github.com/nk-o/jarallax)
  * Copyright 2026 nK <https://nkdev.info>
  * Licensed under MIT (https://github.com/nk-o/jarallax/blob/master/LICENSE)
  */
@@ -1101,6 +1101,13 @@
   }
   var global$1 = win;
 
+  function markOwn(method, wrapped = method) {
+    method.jarallaxOwn = wrapped === method || isOwn(wrapped) ? method : void 0;
+  }
+  function isOwn(method) {
+    return method.jarallaxOwn === method;
+  }
+
   let query;
   function prefersReducedMotion() {
     if (typeof query === "undefined") {
@@ -1152,6 +1159,13 @@
   function isPosterOnlyVideo(instance) {
     return prefersReducedMotion() && instance.video?.type === "local" && !instance.defaultInitImgResult;
   }
+  function followImage(instance) {
+    const { $video } = instance;
+    const { $item } = instance.image;
+    if ($video && $item && $item !== $video) {
+      instance.css($video, { transform: $item.style.transform });
+    }
+  }
   function jarallaxVideo(jarallax = global$1.jarallax) {
     if (typeof jarallax === "undefined") {
       return;
@@ -1160,6 +1174,7 @@
     const defOnScroll = Jarallax.prototype.onScroll;
     Jarallax.prototype.onScroll = function onScrollWithVideo() {
       defOnScroll.apply(this);
+      followImage(this);
       const posterOnly = isPosterOnlyVideo(this);
       const isReady = !this.isVideoInserted && this.video && (!this.options.videoLazyLoading || this.isElementInViewport) && !this.options.disableVideo() && (!prefersReducedMotion() || posterOnly);
       if (!isReady) {
@@ -1186,10 +1201,8 @@
           zIndex: -1
         });
         this.$video = insertedVideo;
-        if (this.video?.type === "local") {
-          if (posterOnly) {
-            this.css(insertedVideo, { objectFit: "cover" });
-          } else if (this.image.src) {
+        if (this.video?.type === "local" && !posterOnly) {
+          if (this.image.src) {
             insertedVideo.setAttribute("poster", this.image.src);
           } else if (this.image.$item?.tagName === "IMG") {
             insertedVideo.setAttribute("poster", this.image.$item.src);
@@ -1203,37 +1216,51 @@
         }
         this.image.$container?.appendChild(insertedVideo);
         parent?.parentNode?.removeChild(parent);
+        this.coverImage();
+        followImage(this);
         this.options.onVideoInsert?.call(this);
       });
     };
     const defCoverImage = Jarallax.prototype.coverImage;
     Jarallax.prototype.coverImage = function coverVideo() {
       const imageData = defCoverImage.apply(this);
-      const node = this.image.$item?.nodeName;
-      if (!imageData || imageData === true || !this.video || !node || node !== "IFRAME" && node !== "VIDEO" || !this.$video) {
+      const { $video } = this;
+      if (!imageData || imageData === true || !this.video || !$video) {
         return imageData;
       }
+      const [x, y] = parseVideoPosition(this.options.videoPosition);
+      if ($video.nodeName === "VIDEO") {
+        this.css($video, {
+          left: this.image.$item?.style.left || "0",
+          width: `${imageData.container.width}px`,
+          height: `${imageData.image.height}px`,
+          marginTop: `${imageData.image.marginTop}px`,
+          objectFit: "cover",
+          objectPosition: `${x * 100}% ${y * 100}%`
+        });
+        return imageData;
+      }
+      const videoWidth = this.video.videoWidth || 1280;
+      const videoHeight = this.video.videoHeight || 720;
       let h = imageData.image.height;
-      let w = h * (this.image.width || 0) / (this.image.height || 1);
+      let w = h * videoWidth / videoHeight;
       if (imageData.container.width > w) {
         w = imageData.container.width;
-        h = w * (this.image.height || 0) / (this.image.width || 1);
+        h = w * videoHeight / videoWidth;
       }
-      const [x, y] = parseVideoPosition(this.options.videoPosition);
       const ml = (imageData.container.width - w) * x;
-      let mt = imageData.image.marginTop + (imageData.image.height - h) * y;
-      if (node === "IFRAME") {
-        h += 400;
-        mt -= 200;
-      }
-      this.css(this.$video, {
+      const mt = imageData.image.marginTop + (imageData.image.height - h) * y;
+      this.css($video, {
+        left: this.image.$item?.style.left || "0",
         width: `${w}px`,
         marginLeft: `${ml}px`,
-        height: `${h}px`,
-        marginTop: `${mt}px`
+        height: `${h + 400}px`,
+        marginTop: `${mt - 200}px`
       });
       return imageData;
     };
+    markOwn(Jarallax.prototype.onScroll, defOnScroll);
+    markOwn(Jarallax.prototype.coverImage, defCoverImage);
     const defInitImg = Jarallax.prototype.initImg;
     Jarallax.prototype.initImg = function initVideoImage() {
       const defaultResult = defInitImg.apply(this);

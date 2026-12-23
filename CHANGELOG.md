@@ -1,5 +1,11 @@
 # Changelog
 
+## [3.2.1] - Dec 24, 2026
+
+- improved scroll performance on pages with several visible parallax blocks: their positions are now read together, so the browser no longer recalculates styles for each block
+- fixed the page layout jumping when a background video starts playing
+- fixed an extra animation loop left running each time the only block on a page is destroyed and created again
+
 ## [3.2.0] - Nov 26, 2026
 
 - added a `videoAutoplay` option for starting background videos manually

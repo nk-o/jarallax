@@ -1,5 +1,5 @@
 /*!
- * Jarallax v3.2.0 (https://github.com/nk-o/jarallax)
+ * Jarallax v3.2.1 (https://github.com/nk-o/jarallax)
  * Copyright 2026 nK <https://nkdev.info>
  * Licensed under MIT (https://github.com/nk-o/jarallax/blob/master/LICENSE)
  */
@@ -154,12 +154,75 @@
     };
   }
 
+  let current;
+  function markOwn(method, wrapped = method) {
+    method.jarallaxOwn = wrapped === method || isOwn(wrapped) ? method : void 0;
+  }
+  function isOwn(method) {
+    return method.jarallaxOwn === method;
+  }
+  function runsOwnMethods(instance) {
+    const { css, isVisible, onResize, coverImage, onScroll } = instance;
+    return isOwn(css) && isOwn(isVisible) && isOwn(onResize) && isOwn(coverImage) && isOwn(onScroll);
+  }
+  function keepsLayout(instance) {
+    const { onCoverImage, onScroll } = instance.options;
+    const { $item } = instance.image;
+    return runsOwnMethods(instance) && !onCoverImage && !onScroll && !instance.video && // Any element can be the image, also one with another block inside that moves along. An image
+    // off screen stays where it is.
+    !(instance.isElementInViewport && $item?.childElementCount && $item.querySelector('[id^="jarallax-container-"]'));
+  }
+  function withMeasured(instance, rects, update) {
+    if (runsOwnMethods(instance) && !instance.options.onCoverImage) {
+      current = { ...rects, instance };
+    }
+    try {
+      update();
+    } finally {
+      current = void 0;
+    }
+  }
+  function takeMeasured(instance, key) {
+    if (current?.instance !== instance) {
+      return void 0;
+    }
+    const rect = current[key];
+    delete current[key];
+    return rect;
+  }
+
   const jarallaxList = [];
+  let frame = null;
+  function isResized({ oldData }, { width, height }, wnd) {
+    return !oldData || oldData.wndW !== wnd.width || oldData.wndH !== wnd.height || oldData.width !== width || oldData.height !== height;
+  }
   function updateParallax() {
+    frame = null;
     if (!jarallaxList.length) {
       return;
     }
-    const { width: wndW, height: wndH } = getWindowSize();
+    const wnd = getWindowSize();
+    const measure = (data) => {
+      const { $item, image } = data.instance;
+      const item = $item.getBoundingClientRect();
+      return {
+        item,
+        container: isResized(data, item, wnd) ? image.$container?.getBoundingClientRect() : void 0
+      };
+    };
+    let measured;
+    const measureAfter = (index) => {
+      measured = /* @__PURE__ */ new Map();
+      for (let next = index + 1; next < jarallaxList.length; next += 1) {
+        const data = jarallaxList[next];
+        if (!keepsLayout(data.instance)) {
+          return;
+        }
+        if (data.instance.isElementInViewport) {
+          measured.set(data, measure(data));
+        }
+      }
+    };
     jarallaxList.forEach((data, index) => {
       const { instance, oldData } = data;
       if (!instance.isVisible()) {
@@ -169,26 +232,26 @@
         }
         return;
       }
-      const clientRect = instance.$item.getBoundingClientRect();
-      const newData = {
-        width: clientRect.width,
-        height: clientRect.height,
-        top: clientRect.top,
-        bottom: clientRect.bottom,
-        wndW,
-        wndH
-      };
-      const isResized = !oldData || oldData.wndW !== newData.wndW || oldData.wndH !== newData.wndH || oldData.width !== newData.width || oldData.height !== newData.height;
-      const isScrolled = isResized || !oldData || oldData.top !== newData.top || oldData.bottom !== newData.bottom;
-      jarallaxList[index].oldData = newData;
-      if (isResized) {
-        instance.onResize();
-      }
-      if (isScrolled) {
-        instance.onScroll();
+      const known = measured?.get(data);
+      const rects = known || measure(data);
+      const { width, height, top, bottom } = rects.item;
+      const resized = isResized(data, rects.item, wnd);
+      data.oldData = { width, height, top, bottom, wndW: wnd.width, wndH: wnd.height };
+      if (resized || oldData?.top !== top || oldData.bottom !== bottom) {
+        if (!known && index < jarallaxList.length - 1 && keepsLayout(instance)) {
+          measureAfter(index);
+        }
+        withMeasured(instance, rects, () => {
+          if (resized) {
+            instance.onResize();
+          }
+          instance.onScroll();
+        });
       }
     });
-    global$1.requestAnimationFrame(updateParallax);
+    if (frame === null) {
+      frame = global$1.requestAnimationFrame(updateParallax);
+    }
   }
   const visibilityObserver = global$1.IntersectionObserver && new global$1.IntersectionObserver(
     (entries) => {
@@ -208,8 +271,8 @@
     jarallaxList.push({
       instance
     });
-    if (jarallaxList.length === 1) {
-      global$1.requestAnimationFrame(updateParallax);
+    if (frame === null) {
+      frame = global$1.requestAnimationFrame(updateParallax);
     }
     visibilityObserver?.observe(instance.options.elementInViewport || instance.$item);
   }
@@ -219,6 +282,10 @@
         jarallaxList.splice(key, 1);
       }
     });
+    if (!jarallaxList.length && frame !== null) {
+      global$1.cancelAnimationFrame(frame);
+      frame = null;
+    }
     visibilityObserver?.unobserve(instance.options.elementInViewport || instance.$item);
   }
 
@@ -484,7 +551,7 @@
     }
     coverImage() {
       const { height: wndH } = getWindowSize();
-      const rect = this.image.$container.getBoundingClientRect();
+      const rect = takeMeasured(this, "container") || this.image.$container.getBoundingClientRect();
       const contH = rect.height;
       const { speed } = this.options;
       const isScroll = this.options.type === "scroll" || this.options.type === "scroll-opacity";
@@ -533,7 +600,7 @@
         return;
       }
       const { height: wndH } = getWindowSize();
-      const rect = this.$item.getBoundingClientRect();
+      const rect = takeMeasured(this, "item") || this.$item.getBoundingClientRect();
       const contT = rect.top;
       const contH = rect.height;
       const styles = {};
@@ -589,6 +656,11 @@
       this.coverImage();
     }
   }
+  markOwn(Jarallax.prototype.css);
+  markOwn(Jarallax.prototype.isVisible);
+  markOwn(Jarallax.prototype.onResize);
+  markOwn(Jarallax.prototype.coverImage);
+  markOwn(Jarallax.prototype.onScroll);
   const jarallax = function jarallax2(items, options, ...args) {
     let normalizedItems = items;
     if (!items) {
