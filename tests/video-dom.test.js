@@ -213,43 +213,89 @@ describe('jarallax video DOM integration', () => {
   });
 
   it.each([
-    [undefined, -30, -45],
-    ['0% 0%', 0, 0],
-    ['100% 100%', -60, -90],
-    ['BOTTOM RIGHT', -60, -90],
-    ['top', -30, 0],
-    ['25%', -15, -45],
-    ['bottom 25% right 50%', -30, -67.5],
-    ['left 0% bottom', -30, -45],
-    ['true', -30, -45],
-  ])('positions a covered local video with data-video-position=%s', async (position, x, y) => {
+    [undefined, -30, -45, '50% 50%'],
+    ['0% 0%', 0, 0, '0% 0%'],
+    ['100% 100%', -60, -90, '100% 100%'],
+    ['BOTTOM RIGHT', -60, -90, '100% 100%'],
+    ['top', -30, 0, '50% 0%'],
+    ['25%', -15, -45, '25% 50%'],
+    ['bottom 25% right 50%', -30, -67.5, '50% 75%'],
+    ['left 0% bottom', -30, -45, '50% 50%'],
+    ['true', -30, -45, '50% 50%'],
+  ])('positions a covered video with data-video-position=%s', async (position, x, y, crop) => {
+    const { default: jarallax } = await import('../src/core.ts');
+    const { default: jarallaxVideo } = await import('../src/ext-video.ts');
+
+    jarallaxVideo(jarallax);
+
+    const insert = (videoSrc) => {
+      const block = createJarallaxBlock({ mode: 'img' });
+      if (position !== undefined) {
+        block.dataset.videoPosition = position;
+      }
+
+      jarallax(block, { type: 'opacity', imgPosition: 'right bottom', videoSrc });
+      const instance = block.jarallax;
+      const resize = stubElementRect(instance.image.$container, { width: 100, height: 90 });
+      instance.isElementInViewport = true;
+      instance.onScroll();
+
+      return { instance, resize, style: instance.$video.style };
+    };
+    const local = insert('mp4:video.mp4');
+
+    expect(local.style.objectFit).toBe('cover');
+    expect(local.style.objectPosition).toBe(crop);
+
+    // The player's box is 400px taller to hide its controls, 200px of it above the crop.
+    const player = insert('https://youtu.be/mru3Q5m4lkY');
+
+    expect(player.style.marginLeft).toBe(`${x}px`);
+    expect(player.style.marginTop).toBe('-200px');
+
+    player.resize({ width: 320, height: 90 });
+    player.instance.onResize();
+
+    expect(player.style.marginLeft).toBe('0px');
+    expect(player.style.marginTop).toBe(`${y - 200}px`);
+  });
+
+  it.each([
+    'mp4:video.mp4',
+    'https://youtu.be/mru3Q5m4lkY',
+  ])('keeps the box of %s when playback starts', async (videoSrc) => {
     const { default: jarallax } = await import('../src/core.ts');
     const { default: jarallaxVideo } = await import('../src/ext-video.ts');
     const block = createJarallaxBlock({ mode: 'img' });
-    if (position !== undefined) {
-      block.dataset.videoPosition = position;
-    }
 
     jarallaxVideo(jarallax);
-    jarallax(block, {
-      type: 'opacity',
-      imgPosition: 'right bottom',
-      videoSrc: 'mp4:video.mp4',
-    });
+    jarallax(block, { speed: 0.5, videoSrc, videoAutoplay: false });
     const instance = block.jarallax;
-    const resize = stubElementRect(instance.image.$container, { width: 100, height: 90 });
+    const [worker] = videoWorkerState.instances;
+    if (worker.type === 'local') {
+      // The size of a self-hosted file is known only once it plays.
+      worker.videoWidth = undefined;
+      worker.videoHeight = undefined;
+    }
+
+    stubElementRect(block, { top: 40, left: 10, width: 100, height: 90 });
+    stubElementRect(instance.image.$container, { top: 40, left: 10, width: 100, height: 90 });
     instance.isElementInViewport = true;
-    instance.onScroll();
-    const video = block.querySelector('video');
-
-    expect(video.style.marginLeft).toBe(`${x}px`);
-    expect(video.style.marginTop).toBe('0px');
-
-    resize({ width: 320, height: 90 });
     instance.onResize();
+    instance.onScroll();
+    const box = () => {
+      const { left, width, height, margin, transform } = instance.$video.style;
+      return { left, width, height, margin, transform };
+    };
+    const before = box();
 
-    expect(video.style.marginLeft).toBe('0px');
-    expect(video.style.marginTop).toBe(`${y}px`);
+    worker.videoWidth = worker.type === 'local' ? 640 : 1280;
+    worker.videoHeight = worker.type === 'local' ? 640 : 720;
+    worker.emit('started');
+
+    expect(instance.image.$item).toBe(instance.$video);
+    expect(before.transform).toContain('translate3d');
+    expect(box()).toEqual(before);
   });
 
   // https://github.com/nk-o/jarallax/issues/227

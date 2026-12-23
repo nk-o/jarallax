@@ -68,6 +68,16 @@ function isPosterOnlyVideo(instance: JarallaxInstance): boolean {
   );
 }
 
+// The video sits over the image until playback starts, so it moves the same way.
+function followImage(instance: JarallaxInstance): void {
+  const { $video } = instance;
+  const { $item } = instance.image;
+
+  if ($video && $item && $item !== $video) {
+    instance.css($video, { transform: $item.style.transform, opacity: $item.style.opacity });
+  }
+}
+
 function jarallaxVideo(jarallax: JarallaxStatic | undefined = global.jarallax): void {
   if (typeof jarallax === 'undefined') {
     return;
@@ -79,6 +89,7 @@ function jarallaxVideo(jarallax: JarallaxStatic | undefined = global.jarallax): 
   // Video DOM is inserted lazily once the instance becomes eligible, which preserves the old lazy-loading behavior.
   Jarallax.prototype.onScroll = function onScrollWithVideo(this: JarallaxInstance): void {
     defOnScroll.apply(this);
+    followImage(this);
 
     const posterOnly = isPosterOnlyVideo(this);
     const isReady =
@@ -117,12 +128,9 @@ function jarallaxVideo(jarallax: JarallaxStatic | undefined = global.jarallax): 
 
       // Self-hosted video should keep using the image as a poster, just like the legacy extension did.
       // In the poster-only case that image is the transparent placeholder, and setting it would
-      // cover the very frame this element was inserted to show, so it is left off and the video
-      // is stretched to cover by itself — `started` never fires to hand it to coverImage().
-      if (this.video?.type === 'local') {
-        if (posterOnly) {
-          this.css(insertedVideo, { objectFit: 'cover' });
-        } else if (this.image.src) {
+      // cover the very frame this element was inserted to show, so it is left off.
+      if (this.video?.type === 'local' && !posterOnly) {
+        if (this.image.src) {
           insertedVideo.setAttribute('poster', this.image.src);
         } else if (this.image.$item?.tagName === 'IMG') {
           insertedVideo.setAttribute('poster', (this.image.$item as HTMLImageElement).src);
@@ -138,6 +146,12 @@ function jarallaxVideo(jarallax: JarallaxStatic | undefined = global.jarallax): 
 
       this.image.$container?.appendChild(insertedVideo);
       parent?.parentNode?.removeChild(parent);
+
+      // The video takes its final box now: browsers count a box that changes when playback
+      // starts as a layout shift.
+      this.coverImage();
+      followImage(this);
+
       this.options.onVideoInsert?.call(this);
     });
   };
@@ -149,42 +163,48 @@ function jarallaxVideo(jarallax: JarallaxStatic | undefined = global.jarallax): 
     this: JarallaxInstance
   ): JarallaxCoverImageData | true | undefined {
     const imageData = defCoverImage.apply(this) as JarallaxCoverImageData | true | undefined;
-    const node = this.image.$item?.nodeName;
+    const { $video } = this;
 
-    if (
-      !imageData ||
-      imageData === true ||
-      !this.video ||
-      !node ||
-      (node !== 'IFRAME' && node !== 'VIDEO') ||
-      !this.$video
-    ) {
+    if (!imageData || imageData === true || !this.video || !$video) {
       return imageData;
     }
 
+    const [x, y] = parseVideoPosition(this.options.videoPosition);
+
+    // The browser crops a self-hosted video, whose size is unknown until its metadata loads.
+    if ($video.nodeName === 'VIDEO') {
+      this.css($video, {
+        left: this.image.$item?.style.left || '0',
+        width: `${imageData.container.width}px`,
+        height: `${imageData.image.height}px`,
+        marginTop: `${imageData.image.marginTop}px`,
+        objectFit: 'cover',
+        objectPosition: `${x * 100}% ${y * 100}%`,
+      });
+
+      return imageData;
+    }
+
+    const videoWidth = this.video.videoWidth || 1280;
+    const videoHeight = this.video.videoHeight || 720;
     let h = imageData.image.height;
-    let w = (h * (this.image.width || 0)) / (this.image.height || 1);
+    let w = (h * videoWidth) / videoHeight;
 
     if (imageData.container.width > w) {
       w = imageData.container.width;
-      h = (w * (this.image.height || 0)) / (this.image.width || 1);
+      h = (w * videoHeight) / videoWidth;
     }
 
-    const [x, y] = parseVideoPosition(this.options.videoPosition);
     const ml = (imageData.container.width - w) * x;
-    let mt = imageData.image.marginTop + (imageData.image.height - h) * y;
+    const mt = imageData.image.marginTop + (imageData.image.height - h) * y;
 
     // Iframes need extra vertical overscan to hide native player controls outside the visible crop.
-    if (node === 'IFRAME') {
-      h += 400;
-      mt -= 200;
-    }
-
-    this.css(this.$video, {
+    this.css($video, {
+      left: this.image.$item?.style.left || '0',
       width: `${w}px`,
       marginLeft: `${ml}px`,
-      height: `${h}px`,
-      marginTop: `${mt}px`,
+      height: `${h + 400}px`,
+      marginTop: `${mt - 200}px`,
     });
 
     return imageData;
