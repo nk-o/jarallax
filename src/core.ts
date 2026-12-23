@@ -4,7 +4,7 @@ import css from './utils/css';
 import extend from './utils/extend';
 import getParents from './utils/getParents';
 import getWindowSize from './utils/getWindowSize';
-import { markOwn, takeMeasured, withMeasured } from './utils/measured';
+import { markOwn, takeMeasured } from './utils/measured';
 import { addObserver, removeObserver } from './utils/observer';
 import prefersReducedMotion from './utils/prefersReducedMotion';
 import type {
@@ -354,16 +354,9 @@ class Jarallax {
     this.css(this.image.$item!, imageStyles);
     this.image.$container.appendChild(this.image.$item!);
 
-    const rects = {
-      item: this.$item.getBoundingClientRect(),
-      container: this.image.$container.getBoundingClientRect(),
-    };
-
     // The first resize/scroll pass establishes geometry before observers start driving updates.
-    withMeasured(this, rects, () => {
-      this.onResize();
-      this.onScroll(true);
-    });
+    this.onResize();
+    this.onScroll(true);
 
     this.options.onInit?.call(this);
 

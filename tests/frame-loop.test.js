@@ -126,10 +126,10 @@ describe('jarallax frame loop', () => {
     const original = instance[method];
 
     frames.run();
-    instance[method] = function replaced(...args) {
+    instance[method] = Object.assign(function replaced(...args) {
       second.move({ top: 250 });
       return original.apply(this, args);
-    };
+    }, original);
     first.move({ top: 90 });
     frames.run();
 
