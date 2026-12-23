@@ -2,6 +2,7 @@ import VideoWorker from 'video-worker';
 
 import type { JarallaxCoverImageData, JarallaxInstance, JarallaxStatic } from './types';
 import global from './utils/global';
+import { markOwn } from './utils/measured';
 import prefersReducedMotion from './utils/prefersReducedMotion';
 
 const horizontalEdge = /^(left|right)$/;
@@ -209,6 +210,9 @@ function jarallaxVideo(jarallax: JarallaxStatic | undefined = global.jarallax): 
 
     return imageData;
   };
+
+  markOwn(Jarallax.prototype.onScroll, defOnScroll);
+  markOwn(Jarallax.prototype.coverImage, defCoverImage);
 
   const defInitImg = Jarallax.prototype.initImg;
 
