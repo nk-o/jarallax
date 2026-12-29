@@ -374,6 +374,7 @@ describe('jarallax video DOM integration', () => {
     ['https:yt.example.com'],
     [' https://yt.example.com '],
     ['https://yt.example.com/'],
+    ['https://yt.example.com/?a=1#b'],
   ])('forwards an https player host normalized (%s)', async (host) => {
     const { default: jarallax } = await import('../src/core.ts');
     const { default: jarallaxVideo } = await import('../src/ext-video.ts');

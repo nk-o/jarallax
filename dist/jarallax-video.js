@@ -1121,7 +1121,7 @@
       try {
         const url = new URL(value);
         if (url.protocol === "https:") {
-          return url.href.replace(/\/+$/, "");
+          return (url.origin + url.pathname).replace(/\/+$/, "");
         }
       } catch {
       }

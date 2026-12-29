@@ -18,7 +18,7 @@ export default function safeHost(value: string | null | undefined): string | und
       if (url.protocol === 'https:') {
         // Return the normalized origin, not the raw input, so a value such as
         // `https:host` or one with surrounding spaces becomes a real origin.
-        return url.href.replace(/\/+$/, '');
+        return (url.origin + url.pathname).replace(/\/+$/, '');
       }
     } catch {
       // Not an absolute URL; let video-worker use its default host.
