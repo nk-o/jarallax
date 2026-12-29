@@ -451,8 +451,8 @@ videoLoop | boolean | `true` | Loop video to play infinitely.
 videoAutoplay | boolean | `true` | Set to `false` or use `data-video-autoplay="false"` to start playback manually with `instance.video.play()` once the player is ready.
 videoPlayOnlyVisible | boolean | `true` | Play video only when it is visible on the screen.
 videoLazyLoading | boolean | `true` | Preload videos only when it is visible on the screen.
-videoYoutubeHost | string | - | Origin the YouTube embed is loaded from, for example `https://www.youtube-nocookie.com`. Left empty, video-worker picks its own default.
-videoVimeoHost | string | - | Origin the Vimeo embed is loaded from. Left empty, video-worker picks its own default.
+videoYoutubeHost | string | - | The `https` origin the YouTube embed is loaded from, for example `https://www.youtube-nocookie.com`. Left empty or set to anything else, video-worker picks its own default.
+videoVimeoHost | string | - | The `https` origin the Vimeo embed is loaded from. Left empty or set to anything else, video-worker picks its own default.
 disableVideo | boolean / RegExp / function | - | Disable video load on specific user agents (using regular expression) or with function return value. The image will be set on the background.
 
 ## Events

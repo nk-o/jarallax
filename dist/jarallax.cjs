@@ -1840,6 +1840,19 @@ VideoWorker.providers = {
   Local: VideoWorkerLocal
 };
 
+function safeHost(value) {
+  if (typeof value === "string" && value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:") {
+        return (url.origin + url.pathname).replace(/\/+$/, "");
+      }
+    } catch {
+    }
+  }
+  return void 0;
+}
+
 const horizontalEdge = /^(left|right)$/;
 const verticalEdge = /^(top|bottom)$/;
 const percentage = /^[+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?%$/;
@@ -2014,9 +2027,11 @@ function jarallaxVideo$1(jarallax = global$2.jarallax) {
       // `data-video-volume` reaches us as a string, and "0" is truthy. Compare the number.
       mute: !Number(this.options.videoVolume),
       volume: Number(this.options.videoVolume || 0),
-      // video-worker ignores undefined, so an unset host keeps its own default.
-      youtubeHost: this.options.videoYoutubeHost || void 0,
-      vimeoHost: this.options.videoVimeoHost || void 0
+      // The host decides the origin of the embed iframe, so only an https
+      // host is forwarded; anything else stays undefined and video-worker
+      // keeps its own default host.
+      youtubeHost: safeHost(this.options.videoYoutubeHost),
+      vimeoHost: safeHost(this.options.videoVimeoHost)
     });
     this.options.onVideoWorkerInit?.call(this, video);
     const resetDefaultImage = () => {
