@@ -347,4 +347,48 @@ describe('jarallax video DOM integration', () => {
     expect(withoutHost.options.youtubeHost).toBeUndefined();
     expect(withoutHost.options.vimeoHost).toBeUndefined();
   });
+
+  it.each([
+    ['http://www.youtube-nocookie.com'],
+    ['//www.youtube-nocookie.com'],
+    ['www.youtube-nocookie.com'],
+  ])('forwards a non-https player host as undefined (%s)', async (host) => {
+    const { default: jarallax } = await import('../src/core.ts');
+    const { default: jarallaxVideo } = await import('../src/ext-video.ts');
+    const block = createJarallaxBlock({ mode: 'img' });
+
+    jarallaxVideo(jarallax);
+    jarallax(block, {
+      videoSrc: 'https://youtu.be/mru3Q5m4lkY',
+      videoYoutubeHost: host,
+      videoVimeoHost: host,
+    });
+
+    const [worker] = videoWorkerState.instances;
+
+    expect(worker.options.youtubeHost).toBeUndefined();
+    expect(worker.options.vimeoHost).toBeUndefined();
+  });
+
+  it.each([
+    ['https:yt.example.com'],
+    [' https://yt.example.com '],
+    ['https://yt.example.com/'],
+  ])('forwards an https player host normalized (%s)', async (host) => {
+    const { default: jarallax } = await import('../src/core.ts');
+    const { default: jarallaxVideo } = await import('../src/ext-video.ts');
+    const block = createJarallaxBlock({ mode: 'img' });
+
+    jarallaxVideo(jarallax);
+    jarallax(block, {
+      videoSrc: 'https://youtu.be/mru3Q5m4lkY',
+      videoYoutubeHost: host,
+      videoVimeoHost: host,
+    });
+
+    const [worker] = videoWorkerState.instances;
+
+    expect(worker.options.youtubeHost).toBe('https://yt.example.com');
+    expect(worker.options.vimeoHost).toBe('https://yt.example.com');
+  });
 });
